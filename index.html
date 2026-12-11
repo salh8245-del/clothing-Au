@@ -38,21 +38,47 @@ th{color:var(--mute);font-weight:600}
 #msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;display:none;z-index:9}
 :focus-visible{outline:3px solid var(--acc);outline-offset:1px}
 
-/* كود خاص بالطباعة */
+/* =========================================
+   كود الطباعة المخصص لورق 58mm (طابعة بونات)
+   ========================================= */
 #print-area { display: none; }
 @media print {
+  @page { 
+    size: 58mm auto; /* تحديد مقاس الورق 58 ملم */
+    margin: 0; 
+  }
   body * { visibility: hidden; }
   #print-area, #print-area * { visibility: visible; }
+  
   #print-area { 
-    position: absolute; left: 0; top: 0; width: 100%; 
-    background: #fff; color: #000; padding: 20px; font-family: Tahoma, sans-serif;
+    position: absolute; 
+    left: 0; 
+    top: 0; 
+    width: 58mm; /* عرض الورقة */
+    margin: 0;
+    padding: 3mm;
+    background: #fff; 
+    color: #000; 
+    font-family: Tahoma, Arial, sans-serif;
     direction: rtl;
+    box-sizing: border-box;
   }
-  .print-header { text-align: center; border-bottom: 2px dashed #000; padding-bottom: 10px; margin-bottom: 20px; }
-  .print-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
-  .print-table th, .print-table td { border: 1px solid #000; padding: 8px; text-align: right; }
-  .print-summary { margin-top: 20px; font-size: 16px; line-height: 1.8; }
-  .print-summary div { display: flex; justify-content: space-between; border-bottom: 1px dotted #ccc; padding: 5px 0; }
+  
+  .p-header { text-align: center; margin-bottom: 5px; }
+  .p-header h2 { margin: 0; font-size: 18px; font-weight: bold; }
+  .p-header p { margin: 2px 0 0; font-size: 12px; }
+  
+  .p-info { font-size: 11px; margin-bottom: 8px; border-bottom: 1px dashed #000; padding-bottom: 5px; }
+  .p-info div { margin-bottom: 2px; display: flex; justify-content: space-between; }
+  
+  .p-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 8px; }
+  .p-table th { border-bottom: 1px solid #000; padding: 3px 0; text-align: right; font-weight: bold; }
+  .p-table td { border-bottom: 1px dotted #ccc; padding: 4px 0; text-align: right; vertical-align: top; }
+  
+  .p-summary { font-size: 12px; margin-top: 5px; border-top: 1px dashed #000; padding-top: 5px; }
+  .p-summary div { display: flex; justify-content: space-between; margin-bottom: 3px; }
+  
+  .p-footer { text-align: center; font-size: 12px; margin-top: 15px; font-weight: bold; }
 }
 </style>
 </head>
@@ -488,7 +514,7 @@ importJ(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{let d;try{d=JSO
 exportJ(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='backup-'+today()+'.json';a.click()},
 
 // ==========================================
-// دالة طباعة الفاتورة
+// دالة طباعة الفاتورة (مخصصة 58mm)
 // ==========================================
 printInvoice(id) {
     const s = saleOf(id);
@@ -497,63 +523,56 @@ printInvoice(id) {
     const total = s.qty * s.price;
     const paid = n(s.paid);
     const debt = total - paid;
-    const r = curRate();
-
-    const fmtDual = (v) => `${fmt(v)} ل.س ${r>0 ? ' ( ' + fmt(v/r) + ' $ )' : ''}`;
-    const listTotal = s.list * s.qty;
-    const discount = listTotal > total ? listTotal - total : 0;
-
+    const listPrice = p.price || s.price; // السعر قبل الخصم
+    
+    // تجهيز قالب البون
     const html = `
-        <div class="print-header">
-            <h2>محل Au Clothing</h2>
-            <h3>فاتورة مبيعات</h3>
+        <div class="p-header">
+            <h2>Au Clothing</h2>
+            <p>فاتورة مبيعات</p>
         </div>
-        <div style="margin-bottom: 20px; font-size: 16px; display: flex; justify-content: space-between;">
-            <div>
-                <p><strong>رقم الفاتورة:</strong> ${s.no || '-'}</p>
-                <p><strong>التاريخ:</strong> ${s.date}</p>
-            </div>
-            <div>
-                <p><strong>الزبون:</strong> ${esc(s.cust || 'نقدي')}</p>
-                ${s.phone ? `<p><strong>الهاتف:</strong> ${esc(s.phone)}</p>` : ''}
-            </div>
+        
+        <div class="p-info">
+            <div><span>رقم الفاتورة:</span> <span>${s.no || '-'}</span></div>
+            <div><span>التاريخ:</span> <span>${s.date}</span></div>
+            <div><span>الزبون:</span> <span>${esc(s.cust || 'نقدي')}</span></div>
         </div>
-        <table class="print-table">
+        
+        <table class="p-table">
             <thead>
                 <tr>
                     <th>المنتج</th>
-                    <th>الكود</th>
-                    <th>السنة</th>
-                    <th>الكمية</th>
+                    <th>الموديل</th>
                     <th>السعر</th>
-                    <th>الإجمالي</th>
+                    <th>قبل الخصم</th>
                 </tr>
             </thead>
             <tbody>
                 <tr>
                     <td>${esc(p.name || '-')}</td>
                     <td>${esc(p.code || '-')}</td>
-                    <td>${esc(pyear(p) || '-')}</td>
-                    <td>${s.qty}</td>
-                    <td>${fmtDual(s.price)}</td>
-                    <td>${fmtDual(total)}</td>
+                    <td>${fmt(s.price)}</td>
+                    <td>${listPrice > s.price ? fmt(listPrice) : '-'}</td>
                 </tr>
             </tbody>
         </table>
-        <div class="print-summary">
-            ${discount > 0 ? `<div><span>الإجمالي قبل الخصم:</span> <strong>${fmtDual(listTotal)}</strong></div>` : ''}
-            ${discount > 0 ? `<div><span>الخصم:</span> <strong>${fmtDual(discount)}</strong></div>` : ''}
-            <div><span>الإجمالي النهائي:</span> <strong>${fmtDual(total)}</strong></div>
-            <div><span>المدفوع:</span> <strong>${fmtDual(paid)}</strong></div>
-            ${debt > 0.005 ? `<div><span>المتبقي (دين):</span> <strong>${fmtDual(debt)}</strong></div>` : ''}
+        
+        <div class="p-summary">
+            <div><span>الإجمالي:</span> <strong>${fmt(total)} ل.س</strong></div>
+            <div><span>المدفوع:</span> <strong>${fmt(paid)} ل.س</strong></div>
+            ${debt > 0.005 ? `<div><span>المتبقي (دين):</span> <strong>${fmt(debt)} ل.س</strong></div>` : ''}
         </div>
-        <div style="text-align: center; margin-top: 40px; font-size: 14px;">
+        
+        <div class="p-footer">
             شكراً لتعاملكم معنا!
         </div>
     `;
     
+    // حقن الكود في الحاوية والطباعة فورا
     $('#print-area').innerHTML = html;
-    setTimeout(() => { window.print(); }, 100);
+    setTimeout(() => { 
+        window.print(); 
+    }, 50); // تأخير بسيط جداً لضمان رندر الـ HTML قبل الطباعة
 }
 };
 Object.assign(window,act);
